@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SafeBuddy — a quiet place to check in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --ink: #2B3A4A;
+    --sage: #7E9788;
+    --sage-dark: #5A7267;
+    --sand: #EDE6D6;
+    --paper: #FAF8F4;
+    --coral: #C97B63;
+    --coral-dark: #A85C46;
+    --charcoal: #33322E;
+    --muted: #8A8778;
+    --line: #DDD6C7;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #E7E2D6;
+    font-family: 'Inter', sans-serif;
+    color: var(--charcoal);
+    height: 100%;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px 12px;
+  }
+  .frame {
+    width: 100%;
+    max-width: 420px;
+    height: 780px;
+    max-height: 92vh;
+    background: var(--paper);
+    border-radius: 28px;
+    box-shadow: 0 1px 2px rgba(43,58,74,0.06), 0 12px 32px rgba(43,58,74,0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .view { display: none; flex-direction: column; flex: 1; min-height: 0; }
+  .view.active { display: flex; }
+  .header {
+    padding: 22px 22px 0 22px;
+    flex-shrink: 0;
+  }
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 6px 0;
+  }
+  .greeting {
+    font-family: 'Fraunces', serif;
+    font-weight: 500;
+    font-size: 26px;
+    color: var(--ink);
+    margin: 0 0 16px 0;
+    line-height: 1.25;
+  }
+  .mood-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .mood-pill {
+    flex: 1;
+    padding: 9px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    font-family: 'Inter', sans-serif;
+    font-size: 12.5px;
+    color: var(--charcoal);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .mood-pill:hover { border-color: var(--sage); }
+  .mood-pill.selected {
+    background: var(--sage);
+    border-color: var(--sage);
+    color: var(--paper);
+  }
+  .harbor-line { display: block; width: 100%; height: 20px; flex-shrink: 0; }
+  .crisis-panel {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 16px 10px 16px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #F3E9E4;
+    border: 1px solid #E3C7BC;
+    flex-shrink: 0;
+  }
+  .crisis-panel.visible { display: flex; }
+  .crisis-title {
+    font-size: 12.5px;
+    color: var(--coral-dark);
+    margin: 0 0 4px 0;
+    line-height: 1.45;
+    font-weight: 500;
+  }
+  .region-detected {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 0 0 6px 0;
+  }
+  .region-toggle {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .region-btn {
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid #E3C7BC;
+    background: transparent;
+    font-size: 11.5px;
+    color: var(--coral-dark);
+    cursor: pointer;
+  }
+  .region-btn.selected {
+    background: var(--coral-dark);
+    border-color: var(--coral-dark);
+    color: var(--paper);
+  }
+  .region-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .crisis-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-decoration: none;
+    padding: 6px 0;
+    border-top: 1px solid #E3C7BC;
+  }
+  .crisis-row:first-of-type { border-top: none; }
+  .crisis-name { font-size: 13px; color: var(--ink); }
+  .crisis-num { font-size: 13px; color: var(--coral-dark); font-weight: 500; }
+  .crisis-dismiss {
+    align-self: flex-end;
+    margin-top: 4px;
+    background: none;
+    border: none;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .disclaimer {
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: center;
+    padding: 0 22px 10px 22px;
+    line-height: 1.5;
+    flex-shrink: 0;
+  }
+  .disclaimer a { color: var(--sage-dark); }
+  .chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+  .bubble {
+    max-width: 82%;
+    padding: 11px 15px;
+    border-radius: 16px;
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .bubble.assistant {
+    background: var(--sand);
+    color: var(--ink);
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .bubble.user {
+    background: var(--coral);
+    color: var(--paper);
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .bubble.typing { color: var(--muted); font-style: italic; }
+  .input-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 12px 16px 16px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+    flex-shrink: 0;
+  }
+  textarea#composer {
+    flex: 1;
+    resize: none;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 10px 14px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14.5px;
+    color: var(--charcoal);
+    background: #fff;
+    max-height: 90px;
+    line-height: 1.4;
+  }
+  textarea#composer:focus { outline: none; border-color: var(--sage); }
+  #send-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: var(--ink);
+    color: var(--paper);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  #send-btn:disabled { opacity: 0.4; cursor: default; }
+  #send-btn svg { width: 16px; height: 16px; }
+  .chat::-webkit-scrollbar { width: 4px; }
+  .chat::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+  .tabbar {
+    display: flex;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 10px 0 12px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+  }
+  .tab-btn svg { width: 20px; height: 20px; }
+  .tab-btn.active { color: var(--ink); }
+
+  .diary-header {
+    padding: 20px 22px 12px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .diary-header .greeting { margin: 0; font-size: 22px; }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  .diary-lock {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    gap: 18px;
+    text-align: center;
+  }
+  .diary-lock-icon {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: var(--sand);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink);
+  }
+  .diary-lock-icon svg { width: 22px; height: 22px; }
+  .diary-lock-title { font-family: 'Fraunces', serif; font-size: 19px; color: var(--ink); margin: 0; }
+  .diary-lock-sub { font-size: 12.5px; color: var(--muted); margin: -8px 0 0 0; max-width: 260px; line-height: 1.5; }
+  .pin-dots { display: flex; gap: 12px; }
+  .pin-dot {
+    width: 13px; height: 13px; border-radius: 50%;
+    border: 1.5px solid var(--line);
+    background: transparent;
+  }
+  .pin-dot.filled { background: var(--ink); border-color: var(--ink); }
+  .pin-error { color: var(--coral-dark); font-size: 12.5px; height: 16px; margin: -8px 0 0 0; }
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 64px);
+    gap: 12px;
+  }
+  .key-btn {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: 19px;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .key-btn:active { background: var(--sand); }
+  .key-btn.ghost { border: none; background: transparent; color: var(--muted); }
+  .diary-forgot {
+    background: none; border: none; color: var(--muted);
+    font-size: 12px; text-decoration: underline; cursor: pointer; margin-top: 4px;
+  }
+
+  .diary-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 18px 12px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .diary-empty {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; color: var(--muted); font-size: 13px; padding: 20px; gap: 6px;
+  }
+  .diary-entry {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .diary-entry-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .diary-entry-date { font-size: 11.5px; color: var(--muted); }
+  .diary-entry-title { font-size: 14.5px; font-weight: 500; color: var(--ink); margin: 0 0 2px 0; }
+  .diary-entry-preview { font-size: 13px; color: var(--charcoal); margin: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+  .diary-fab {
+    position: absolute;
+    right: 20px;
+    bottom: 78px;
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(43,58,74,0.25);
+  }
+  .diary-fab svg { width: 20px; height: 20px; }
+
+  .diary-editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .diary-editor-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 16px 8px 16px;
+    flex-shrink: 0;
+  }
+  input#entry-title {
+    border: none; font-family: 'Fraunces', serif; font-size: 20px; color: var(--ink);
+    padding: 0 16px; margin-bottom: 4px; background: transparent; flex-shrink: 0;
+  }
+  input#entry-title:focus { outline: none; }
+  .emoji-row {
+    display: flex;
+    gap: 6px;
+    padding: 0 16px 10px 16px;
+    flex-shrink: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .emoji-pill {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: 17px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    opacity: 0.55;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .emoji-pill.selected {
+    border-color: var(--sage);
+    background: var(--sand);
+    opacity: 1;
+  }
+  .diary-entry-emoji { font-size: 15px; margin-right: 4px; }
+  textarea#entry-body {
+    flex: 1;
+    border: none;
+    padding: 4px 16px 16px 16px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--charcoal);
+    resize: none;
+    background: transparent;
+    min-height: 0;
+  }
+  .pattern-row {
+    display: flex;
+    gap: 6px;
+    padding: 4px 22px 0 22px;
+    flex-shrink: 0;
+  }
+  .pattern-btn {
+    flex: 1;
+    padding: 8px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    font-family: 'Inter', sans-serif;
+    font-size: 11.5px;
+    color: var(--charcoal);
+    cursor: pointer;
+  }
+  .pattern-btn.selected {
+    background: var(--sage);
+    border-color: var(--sage);
+    color: var(--paper);
+  }
+  .breathe-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    min-height: 0;
+  }
+  .breathe-circle-wrap {
+    width: 220px; height: 220px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .breathe-circle {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: var(--sand);
+    border: 1px solid var(--sage);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    transition: width 1s ease-in-out, height 1s ease-in-out, background 1s ease-in-out;
+    text-align: center;
+    padding: 10px;
+  }
+  .breathe-cycle-count {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0;
+  }
+  .breathe-controls {
+    padding: 0 22px 24px 22px;
+    flex-shrink: 0;
+  }
+  #breathe-start-btn {
+    width: 100%;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: 18px;
+    padding: 13px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14.5px;
+    cursor: pointer;
+  }
+  #breathe-start-btn.active { background: var(--coral-dark); }
+
+  .diary-subnav {
+    display: flex;
+    gap: 6px;
+    padding: 0 18px 12px 18px;
+    flex-shrink: 0;
+  }
+  .subnav-btn {
+    flex: 1;
+    padding: 8px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    font-family: 'Inter', sans-serif;
+    font-size: 12.5px;
+    color: var(--charcoal);
+    cursor: pointer;
+  }
+  .subnav-btn.selected {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .gratitude-form {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 16px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .gratitude-label {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 8px 0 -2px 0;
+  }
+  .gratitude-input {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--charcoal);
+    background: #fff;
+  }
+  .gratitude-input:focus { outline: none; border-color: var(--sage); }
+  #reflection-answer {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--charcoal);
+    background: #fff;
+    min-height: 90px;
+    resize: none;
+  }
+  #reflection-answer:focus { outline: none; border-color: var(--sage); }
+  .gratitude-entry-preview { font-size: 13px; color: var(--charcoal); margin: 0; }
+  .gratitude-entry-preview span { display: block; }
+
+  .reminders-panel {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 22px 0 22px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--sand);
+    border: 1px solid var(--line);
+  }
+  .reminders-panel.open { display: flex; }
+  .reminders-title { font-size: 13.5px; font-weight: 500; color: var(--ink); margin: 0; }
+  .reminders-sub { font-size: 12px; color: var(--muted); margin: 0; }
+  .reminders-freq-row { display: flex; gap: 6px; }
+  .freq-btn {
+    flex: 1;
+    padding: 7px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-family: 'Inter', sans-serif;
+    font-size: 11.5px;
+    color: var(--charcoal);
+    cursor: pointer;
+  }
+  .freq-btn.selected {
+    background: var(--sage);
+    border-color: var(--sage);
+    color: var(--paper);
+  }
+  .reminders-toggle-btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: 12px;
+    padding: 9px;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .reminders-toggle-btn.active { background: var(--coral-dark); }
+  .reminders-note { font-size: 10.5px; color: var(--muted); margin: 0; line-height: 1.4; }
+
+  .reminder-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 12px 22px 0 22px;
+    padding: 11px 14px;
+    border-radius: 14px;
+    background: var(--sand);
+    border: 1px solid var(--sage);
+  }
+  .reminder-banner.visible { display: flex; }
+  .reminder-banner-text { font-size: 13px; color: var(--ink); margin: 0; line-height: 1.4; }
+  .reminder-banner-dismiss {
+    background: none; border: none; color: var(--muted);
+    font-size: 12px; cursor: pointer; flex-shrink: 0;
+  }
+
+  .mood-month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mood-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 22px 20px 22px;
+    min-height: 0;
+  }
+  .mood-weekday-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .mood-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+  .mood-day-cell {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--sand);
+    position: relative;
+  }
+  .mood-day-cell.empty { background: transparent; }
+  .mood-day-cell .day-num {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: 9px;
+  }
+  .mood-day-cell .day-emoji { font-size: 14px; }
+  .mood-day-cell.v1 { background: #E3C7BC; }
+  .mood-day-cell.v2 { background: #EDDCC9; }
+  .mood-day-cell.v3 { background: var(--sand); }
+  .mood-day-cell.v4 { background: #D9E2D2; }
+  .mood-day-cell.v5 { background: #C3D6BE; }
+  .mood-section-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 20px 0 10px 0;
+  }
+  .mood-trend-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 90px;
+  }
+  .mood-trend-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    gap: 3px;
+  }
+  .mood-trend-bar {
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+    background: var(--line);
+  }
+  .mood-trend-label {
+    font-size: 9px;
+    color: var(--muted);
+  }
+  .mood-empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 30px 10px;
+    line-height: 1.6;
+  }
+
+  .auth-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #E7E2D6;
+    padding: 24px;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--paper);
+    border-radius: 24px;
+    box-shadow: 0 12px 32px rgba(43,58,74,0.14);
+    padding: 32px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .auth-logo {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--ink);
+    text-align: center;
+    margin: 0;
+  }
+  .auth-sub {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+    margin: 0 0 8px 0;
+  }
+  .auth-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .auth-tab {
+    flex: 1;
+    padding: 9px 0;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    color: var(--charcoal);
+    cursor: pointer;
+  }
+  .auth-tab.selected {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .auth-input {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--charcoal);
+    background: #fff;
+  }
+  .auth-input:focus { outline: none; border-color: var(--sage); }
+  .auth-error {
+    font-size: 12.5px;
+    color: var(--coral-dark);
+    margin: 0;
+    min-height: 16px;
+  }
+  .auth-submit-btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: 14px;
+    padding: 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14.5px;
+    cursor: pointer;
+  }
+  .auth-guest-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 12.5px;
+    text-decoration: underline;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  .auth-config-note {
+    font-size: 11px;
+    color: var(--coral-dark);
+    text-align: center;
+    margin: 8px 0 0 0;
+    line-height: 1.5;
+  }
+  .auth-google-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 14px;
+    padding: 11px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .auth-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11.5px;
+    margin: 4px 0;
+  }
+  .auth-divider::before, .auth-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid var(--line);
+  }
+  .auth-divider span { padding: 0 10px; white-space: nowrap; }
+  .auth-secondary-btn {
+    background: var(--sage-dark);
+    margin-top: 8px;
+  }
+  #auth-phone-step-number, #auth-phone-step-code {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- desktop layout ---------- */
+  @media (min-width: 860px) {
+    body { padding: 40px; }
+    .frame {
+      flex-direction: row;
+      max-width: 960px;
+      width: 100%;
+      height: 680px;
+      max-height: 88vh;
+      border-radius: 22px;
+    }
+    .tabbar {
+      flex-direction: column;
+      width: 92px;
+      border-top: none;
+      border-right: 1px solid var(--line);
+      justify-content: flex-start;
+      align-items: center;
+      gap: 10px;
+      padding-top: 28px;
+      order: -1;
+    }
+    .tab-btn {
+      flex: none;
+      width: 68px;
+      padding: 12px 0;
+      border-radius: 14px;
+    }
+    .tab-btn.active { background: var(--sand); }
+    .view { flex: 1; min-width: 0; }
+    .header { padding: 30px 34px 0 34px; }
+    .chat { padding: 4px 30px; }
+    .input-bar { padding: 12px 26px 22px 26px; }
+    .diary-header, .mood-scroll, .diary-list, .gratitude-form, .diary-editor-top,
+    input#entry-title, textarea#entry-body { padding-left: 30px; padding-right: 30px; }
+    .diary-fab { right: 30px; }
+    .breathe-controls { padding: 0 34px 28px 34px; }
+    .pattern-row { padding: 4px 34px 0 34px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="auth-screen" id="auth-screen">
+  <div class="auth-card">
+    <p class="auth-logo">SafeBuddy</p>
+    <p class="auth-sub" id="auth-sub">Sign in to sync your check-ins across devices.</p>
+
+    <button class="auth-google-btn" id="auth-google-btn">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
+      Continue with Google
+    </button>
+
+    <div class="auth-divider"><span>or use email</span></div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab selected" id="auth-tab-login" data-mode="login">Log in</button>
+      <button class="auth-tab" id="auth-tab-signup" data-mode="signup">Sign up</button>
+    </div>
+
+    <input type="email" id="auth-email" class="auth-input" placeholder="Email" autocomplete="email" />
+    <input type="password" id="auth-password" class="auth-input" placeholder="Password" autocomplete="current-password" />
+    <p class="auth-error" id="auth-error"></p>
+    <button class="auth-submit-btn" id="auth-submit-btn">Log in</button>
+
+    <div class="auth-divider"><span>or use phone</span></div>
+
+    <div id="auth-phone-step-number">
+      <input type="tel" id="auth-phone" class="auth-input" placeholder="+1 555 123 4567" autocomplete="tel" />
+      <button class="auth-submit-btn auth-secondary-btn" id="auth-phone-send-btn">Send code</button>
+    </div>
+    <div id="auth-phone-step-code" style="display:none;">
+      <input type="text" id="auth-phone-code" class="auth-input" placeholder="6-digit code" inputmode="numeric" />
+      <button class="auth-submit-btn auth-secondary-btn" id="auth-phone-verify-btn">Verify code</button>
+      <button class="auth-guest-btn" id="auth-phone-change-btn">Use a different number</button>
+    </div>
+    <p class="auth-error" id="auth-phone-error"></p>
+
+    <button class="auth-guest-btn" id="auth-guest-btn">Continue as guest (this device only)</button>
+
+    <p class="auth-config-note" id="auth-config-note"></p>
+  </div>
+</div>
+
+<div class="frame" id="app-frame" style="display:none;">
+
+  <div class="view active" id="view-talk">
+    <div class="header">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+        <p class="eyebrow" id="date-label">Today</p>
+        <div style="display:flex; gap:6px;">
+          <button class="icon-btn" id="account-btn" aria-label="Account" style="margin-top:-4px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>
+          </button>
+          <button class="icon-btn" id="reminders-bell-btn" aria-label="Reminder settings" style="margin-top:-4px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div class="reminders-panel" id="account-panel">
+        <p class="reminders-title" id="account-status-title">Guest mode (this device only)</p>
+        <p class="reminders-sub" id="account-status-sub">Your data stays on this device and isn't backed up.</p>
+        <button class="reminders-toggle-btn" id="account-action-btn">Log in / Sign up</button>
+      </div>
+      <h1 class="greeting">How are you doing<br/>right now?</h1>
+      <div class="mood-row" id="mood-row">
+        <button class="mood-pill" data-mood="rough">Rough</button>
+        <button class="mood-pill" data-mood="low">Low</button>
+        <button class="mood-pill" data-mood="okay">Okay</button>
+        <button class="mood-pill" data-mood="good">Good</button>
+        <button class="mood-pill" data-mood="great">Great</button>
+      </div>
+    </div>
+
+    <div class="reminders-panel" id="reminders-panel">
+      <p class="reminders-title">Gentle check-in reminders</p>
+      <p class="reminders-sub" id="reminders-status">Off — you'll only hear from SafeBuddy when you open it.</p>
+      <div class="reminders-freq-row" id="reminders-freq-row">
+        <button class="freq-btn" data-mins="120">Every 2 hrs</button>
+        <button class="freq-btn" data-mins="240">Every 4 hrs</button>
+        <button class="freq-btn" data-mins="1440">Once a day</button>
+      </div>
+      <button class="reminders-toggle-btn" id="reminders-toggle-btn">Turn on reminders</button>
+      <p class="reminders-note">Works while SafeBuddy is open in your browser. It won't wake your phone if the tab is fully closed.</p>
+    </div>
+
+    <div class="reminder-banner" id="reminder-banner">
+      <p class="reminder-banner-text" id="reminder-banner-text"></p>
+      <button class="reminder-banner-dismiss" id="reminder-banner-dismiss">Dismiss</button>
+    </div>
+
+    <svg class="harbor-line" viewBox="0 0 420 20" preserveAspectRatio="none">
+      <path d="M0,10 C60,2 100,18 160,10 C220,2 260,18 320,10 C360,4 390,14 420,8"
+            fill="none" stroke="#DDD6C7" stroke-width="1.5"/>
+    </svg>
+
+    <div class="chat" id="chat"></div>
+
+    <div class="crisis-panel" id="crisis-panel">
+      <p class="crisis-title">It sounds like things feel heavy right now. Support is available.</p>
+      <p class="region-detected" id="region-detected"></p>
+      <div class="region-toggle" id="region-toggle">
+        <button class="region-btn" data-region="us">US</button>
+        <button class="region-btn" data-region="in">India</button>
+        <button class="region-btn" data-region="uk">UK</button>
+        <button class="region-btn" data-region="ca">Canada</button>
+        <button class="region-btn" data-region="au">Australia</button>
+      </div>
+      <div class="region-list" data-region-list="us" style="display:none;">
+        <a class="crisis-row" href="tel:988">
+          <span class="crisis-name">988 Suicide &amp; Crisis Lifeline</span>
+          <span class="crisis-num">Call or text 988</span>
+        </a>
+        <a class="crisis-row" href="tel:18006624357">
+          <span class="crisis-name">SAMHSA National Helpline</span>
+          <span class="crisis-num">1-800-662-4357</span>
+        </a>
+        <a class="crisis-row" href="tel:18009506264">
+          <span class="crisis-name">NAMI HelpLine</span>
+          <span class="crisis-num">1-800-950-6264</span>
+        </a>
+      </div>
+      <div class="region-list" data-region-list="in" style="display:none;">
+        <a class="crisis-row" href="tel:18005990019">
+          <span class="crisis-name">KIRAN Mental Health Helpline</span>
+          <span class="crisis-num">1800-599-0019</span>
+        </a>
+        <a class="crisis-row" href="tel:18602662345">
+          <span class="crisis-name">Vandrevala Foundation</span>
+          <span class="crisis-num">1860-2662-345</span>
+        </a>
+        <a class="crisis-row" href="tel:919152987821">
+          <span class="crisis-name">iCall (TISS)</span>
+          <span class="crisis-num">9152987821</span>
+        </a>
+      </div>
+      <div class="region-list" data-region-list="uk" style="display:none;">
+        <a class="crisis-row" href="tel:116123">
+          <span class="crisis-name">Samaritans</span>
+          <span class="crisis-num">116 123</span>
+        </a>
+        <a class="crisis-row" href="sms:85258">
+          <span class="crisis-name">SHOUT</span>
+          <span class="crisis-num">Text 85258</span>
+        </a>
+      </div>
+      <div class="region-list" data-region-list="ca" style="display:none;">
+        <a class="crisis-row" href="tel:18334564566">
+          <span class="crisis-name">Talk Suicide Canada</span>
+          <span class="crisis-num">1-833-456-4566</span>
+        </a>
+        <a class="crisis-row" href="sms:45645">
+          <span class="crisis-name">Talk Suicide Canada (text)</span>
+          <span class="crisis-num">Text 45645</span>
+        </a>
+      </div>
+      <div class="region-list" data-region-list="au" style="display:none;">
+        <a class="crisis-row" href="tel:131114">
+          <span class="crisis-name">Lifeline Australia</span>
+          <span class="crisis-num">13 11 14</span>
+        </a>
+        <a class="crisis-row" href="tel:1300224636">
+          <span class="crisis-name">Beyond Blue</span>
+          <span class="crisis-num">1300 22 4636</span>
+        </a>
+      </div>
+      <button class="crisis-dismiss" id="crisis-dismiss">Dismiss</button>
+    </div>
+
+    <p class="disclaimer">A space to reflect, not a replacement for therapy. In crisis, call or text 988 (US), or your local emergency line.</p>
+
+    <div class="input-bar">
+      <textarea id="composer" rows="1" placeholder="Type what's on your mind..."></textarea>
+      <button id="send-btn" aria-label="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="view" id="view-diary">
+
+    <div class="diary-lock" id="diary-lock">
+      <div class="diary-lock-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+      </div>
+      <p class="diary-lock-title" id="lock-title">Create a PIN</p>
+      <p class="diary-lock-sub" id="lock-sub">Choose a 4-digit PIN to keep your diary private. This is a simple privacy lock, not full encryption.</p>
+      <div class="pin-dots" id="pin-dots">
+        <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+      </div>
+      <p class="pin-error" id="pin-error"></p>
+      <div class="keypad" id="keypad">
+        <button class="key-btn" data-key="1">1</button>
+        <button class="key-btn" data-key="2">2</button>
+        <button class="key-btn" data-key="3">3</button>
+        <button class="key-btn" data-key="4">4</button>
+        <button class="key-btn" data-key="5">5</button>
+        <button class="key-btn" data-key="6">6</button>
+        <button class="key-btn" data-key="7">7</button>
+        <button class="key-btn" data-key="8">8</button>
+        <button class="key-btn" data-key="9">9</button>
+        <div></div>
+        <button class="key-btn" data-key="0">0</button>
+        <button class="key-btn ghost" data-key="back">&#9003;</button>
+      </div>
+      <button class="diary-forgot" id="diary-forgot">Forgot PIN? Reset diary</button>
+    </div>
+
+    <div class="view" id="diary-unlocked" style="flex:1; min-height:0;">
+      <div class="diary-header">
+        <h1 class="greeting">Your diary</h1>
+        <button class="icon-btn" id="lock-again-btn" aria-label="Lock diary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+        </button>
+      </div>
+      <div class="diary-subnav" id="diary-subnav">
+        <button class="subnav-btn selected" data-sub="entries">Entries</button>
+        <button class="subnav-btn" data-sub="gratitude">Gratitude</button>
+      </div>
+      <div class="diary-list" id="diary-list"></div>
+      <div class="diary-list" id="gratitude-list" style="display:none;"></div>
+    </div>
+
+    <div class="view" id="diary-editor-view" style="flex:1; min-height:0;">
+      <div class="diary-editor">
+        <div class="diary-editor-top">
+          <button class="icon-btn" id="editor-back-btn" aria-label="Back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          </button>
+          <button class="icon-btn" id="editor-delete-btn" aria-label="Delete entry">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>
+          </button>
+        </div>
+        <input type="text" id="entry-title" placeholder="Title" />
+        <div class="emoji-row" id="emoji-row">
+          <button class="emoji-pill" data-emoji="😞">😞</button>
+          <button class="emoji-pill" data-emoji="😔">😔</button>
+          <button class="emoji-pill" data-emoji="😐">😐</button>
+          <button class="emoji-pill" data-emoji="🙂">🙂</button>
+          <button class="emoji-pill" data-emoji="😄">😄</button>
+          <button class="emoji-pill" data-emoji="😢">😢</button>
+          <button class="emoji-pill" data-emoji="😡">😡</button>
+          <button class="emoji-pill" data-emoji="😰">😰</button>
+          <button class="emoji-pill" data-emoji="😴">😴</button>
+          <button class="emoji-pill" data-emoji="❤️">❤️</button>
+        </div>
+        <textarea id="entry-body" placeholder="Write whatever you need to..."></textarea>
+        <div class="input-bar" style="border-top:1px solid var(--line);">
+          <button id="save-entry-btn" style="flex:1; background:var(--ink); color:var(--paper); border:none; border-radius:18px; padding:10px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">Save entry</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="gratitude-editor-view" style="flex:1; min-height:0;">
+      <div class="diary-editor">
+        <div class="diary-editor-top">
+          <button class="icon-btn" id="gratitude-back-btn" aria-label="Back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          </button>
+          <button class="icon-btn" id="gratitude-delete-btn" aria-label="Delete entry">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>
+          </button>
+        </div>
+        <div class="gratitude-form">
+          <p class="gratitude-label">Three things I'm grateful for today</p>
+          <input type="text" class="gratitude-input" id="gratitude-1" placeholder="1." />
+          <input type="text" class="gratitude-input" id="gratitude-2" placeholder="2." />
+          <input type="text" class="gratitude-input" id="gratitude-3" placeholder="3." />
+          <p class="gratitude-label" id="reflection-prompt-label">What made you smile today?</p>
+          <textarea id="reflection-answer" placeholder="Take your time..."></textarea>
+        </div>
+        <div class="input-bar" style="border-top:1px solid var(--line);">
+          <button id="save-gratitude-btn" style="flex:1; background:var(--ink); color:var(--paper); border:none; border-radius:18px; padding:10px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="diary-fab" id="diary-fab" aria-label="New entry">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+    </button>
+  </div>
+
+  <div class="view" id="view-breathe">
+    <div class="header" style="padding-bottom: 4px;">
+      <p class="eyebrow">Take a moment</p>
+      <h1 class="greeting" style="font-size:22px;">A few slow breaths</h1>
+    </div>
+
+    <div class="pattern-row" id="pattern-row">
+      <button class="pattern-btn selected" data-pattern="box">Box · 4-4-4-4</button>
+      <button class="pattern-btn" data-pattern="calm478">Calming · 4-7-8</button>
+      <button class="pattern-btn" data-pattern="simple">Simple · 4-6</button>
+    </div>
+
+    <div class="breathe-stage">
+      <div class="breathe-circle-wrap">
+        <div class="breathe-circle" id="breathe-circle">
+          <span id="breathe-phase-text">Ready</span>
+        </div>
+      </div>
+      <p class="breathe-cycle-count" id="breathe-cycle-count"></p>
+    </div>
+
+    <div class="breathe-controls">
+      <button id="breathe-start-btn">Start</button>
+    </div>
+  </div>
+
+  <div class="view" id="view-mood">
+    <div class="header" style="padding-bottom: 8px;">
+      <p class="eyebrow">Over time</p>
+      <div class="mood-month-nav">
+        <button class="icon-btn" id="mood-prev-month" aria-label="Previous month">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <h1 class="greeting" id="mood-month-label" style="font-size:19px; margin:0;">Month</h1>
+        <button class="icon-btn" id="mood-next-month" aria-label="Next month">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mood-scroll">
+      <div class="mood-weekday-row">
+        <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+      </div>
+      <div class="mood-calendar-grid" id="mood-calendar-grid"></div>
+
+      <p class="mood-section-label">Last 14 days</p>
+      <div class="mood-trend-chart" id="mood-trend-chart"></div>
+
+      <div class="mood-empty" id="mood-empty" style="display:none;">
+        No mood data yet. Check in on the Talk tab, or tag a diary entry with an emoji, and it'll show up here.
+      </div>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <button class="tab-btn active" data-tab="talk">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+      Talk
+    </button>
+    <button class="tab-btn" data-tab="diary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+      Diary
+    </button>
+    <button class="tab-btn" data-tab="breathe">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>
+      Breathe
+    </button>
+    <button class="tab-btn" data-tab="mood">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="19" x2="4" y2="12"></line><line x1="10" y1="19" x2="10" y2="7"></line><line x1="16" y1="19" x2="16" y2="10"></line><line x1="22" y1="19" x2="22" y2="4"></line></svg>
+      Mood
+    </button>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================================
+   SUPABASE CONFIG — fill these in with your own free project's values.
+   Get them from your Supabase project: Settings -> API
+   - SUPABASE_URL:      "Project URL" (looks like https://xxxxxxxx.supabase.co)
+   - SUPABASE_ANON_KEY: "anon public" key (safe to use in browser code)
+
+   You'll also need one table, created once in the Supabase SQL editor:
+
+   create table app_data (
+     id uuid default gen_random_uuid() primary key,
+     user_id uuid references auth.users not null,
+     key text not null,
+     value text not null,
+     updated_at timestamptz default now(),
+     unique (user_id, key)
+   );
+   alter table app_data enable row level security;
+   create policy "individual access" on app_data
+     for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+   And in Authentication -> Providers, make sure Email is enabled.
+
+   To add "Continue with Google":
+   - In Authentication -> Providers, enable Google.
+   - You'll need a Google OAuth Client ID + Secret from Google Cloud Console
+     (APIs & Services -> Credentials -> OAuth client ID, type "Web application").
+   - Add your site's URL to both the Supabase redirect URL field and Google's
+     "Authorized redirect URIs" (Supabase shows you the exact callback URL to use).
+   This part is free.
+
+   To add phone number login:
+   - In Authentication -> Providers, enable Phone.
+   - You must connect an SMS provider (e.g. Twilio) with your own account SID,
+     auth token, and a phone number capable of sending SMS.
+   This part is NOT free — most SMS providers charge a small amount per text
+   message, though some offer limited trial credit. Google login and guest
+   mode remain free either way.
+   ========================================================================= */
+const SUPABASE_URL = 'https://qbuxcbiiqcilsuxcriis.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_9EdRFZQCTShQu6o6F4pjiA_sqBtgSJh';
+
+const supabaseConfigured = SUPABASE_URL.indexOf('http') === 0 && SUPABASE_ANON_KEY.length > 20;
+let supabaseClient = null;
+if (supabaseConfigured && typeof supabase !== 'undefined') {
+  supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (session && session.user) {
+      currentUser = session.user;
+      guestMode = false;
+      localStorage.removeItem('safebuddy:guestMode');
+      showApp();
+    }
+  });
+}
+
+let currentUser = null;
+let guestMode = false;
+
+const hasClaudeStorage = (typeof window.storage !== 'undefined') && window.storage && typeof window.storage.get === 'function';
+
+async function supabaseGetValue(key) {
+  const { data, error } = await supabaseClient.from('app_data').select('value').eq('user_id', currentUser.id).eq('key', key).maybeSingle();
+  if (error || !data) return null;
+  return data.value;
+}
+async function supabaseSetValue(key, value) {
+  await supabaseClient.from('app_data').upsert(
+    { user_id: currentUser.id, key: key, value: value, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id,key' }
+  );
+}
+async function supabaseDeleteValue(key) {
+  await supabaseClient.from('app_data').delete().eq('user_id', currentUser.id).eq('key', key);
+}
+async function supabaseListKeysWithPrefix(prefix) {
+  const { data, error } = await supabaseClient.from('app_data').select('key').eq('user_id', currentUser.id).like('key', prefix + '%');
+  if (error || !data) return [];
+  return data.map(r => r.key);
+}
+
+async function storageGet(key) {
+  if (currentUser && supabaseClient) {
+    try { return await supabaseGetValue(key); } catch (e) { return null; }
+  }
+  if (hasClaudeStorage) {
+    try { const r = await window.storage.get(key, false); return r ? r.value : null; } catch (e) { return null; }
+  }
+  return localStorage.getItem(key);
+}
+async function storageSet(key, value) {
+  if (currentUser && supabaseClient) {
+    try { await supabaseSetValue(key, value); return; } catch (e) { return; }
+  }
+  if (hasClaudeStorage) {
+    try { await window.storage.set(key, value, false); return; } catch (e) { return; }
+  }
+  localStorage.setItem(key, value);
+}
+async function storageDelete(key) {
+  if (currentUser && supabaseClient) {
+    try { await supabaseDeleteValue(key); return; } catch (e) { return; }
+  }
+  if (hasClaudeStorage) {
+    try { await window.storage.delete(key, false); return; } catch (e) { return; }
+  }
+  localStorage.removeItem(key);
+}
+async function storageListKeys(prefix) {
+  if (currentUser && supabaseClient) {
+    try { return await supabaseListKeysWithPrefix(prefix); } catch (e) { return []; }
+  }
+  if (hasClaudeStorage) {
+    try { const r = await window.storage.list(prefix, false); return r ? r.keys : []; } catch (e) { return []; }
+  }
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(prefix)) keys.push(k);
+  }
+  return keys;
+}
+
+/* ---------- auth screen ---------- */
+const authScreenEl = document.getElementById('auth-screen');
+const appFrameEl = document.getElementById('app-frame');
+const authTabLogin = document.getElementById('auth-tab-login');
+const authTabSignup = document.getElementById('auth-tab-signup');
+const authEmailInput = document.getElementById('auth-email');
+const authPasswordInput = document.getElementById('auth-password');
+const authErrorEl = document.getElementById('auth-error');
+const authSubmitBtn = document.getElementById('auth-submit-btn');
+const authGuestBtn = document.getElementById('auth-guest-btn');
+const authSubEl = document.getElementById('auth-sub');
+const authConfigNoteEl = document.getElementById('auth-config-note');
+
+let authMode = 'login';
+
+function showApp() {
+  authScreenEl.style.display = 'none';
+  appFrameEl.style.display = 'flex';
+  updateAccountPanel();
+}
+function showAuthScreen() {
+  authScreenEl.style.display = 'flex';
+  appFrameEl.style.display = 'none';
+}
+
+if (!supabaseConfigured) {
+  authConfigNoteEl.textContent = 'No Supabase project connected yet — real accounts are disabled until it is. "Continue as guest" still works fully on this device.';
+} else {
+  authConfigNoteEl.textContent = '';
+}
+
+authTabLogin.addEventListener('click', () => {
+  authMode = 'login';
+  authTabLogin.classList.add('selected');
+  authTabSignup.classList.remove('selected');
+  authSubmitBtn.textContent = 'Log in';
+  authErrorEl.textContent = '';
+});
+authTabSignup.addEventListener('click', () => {
+  authMode = 'signup';
+  authTabSignup.classList.add('selected');
+  authTabLogin.classList.remove('selected');
+  authSubmitBtn.textContent = 'Sign up';
+  authErrorEl.textContent = '';
+});
+
+authSubmitBtn.addEventListener('click', async () => {
+  authErrorEl.textContent = '';
+  if (!supabaseConfigured) {
+    authErrorEl.textContent = 'Accounts aren\u2019t set up yet. Use "Continue as guest" for now.';
+    return;
+  }
+  const email = authEmailInput.value.trim();
+  const password = authPasswordInput.value;
+  if (!email || !password) {
+    authErrorEl.textContent = 'Enter both an email and a password.';
+    return;
+  }
+  authSubmitBtn.disabled = true;
+  try {
+    if (authMode === 'signup') {
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) { authErrorEl.textContent = error.message; return; }
+      if (data.user && !data.session) {
+        authErrorEl.textContent = 'Check your email to confirm your account, then log in.';
+        return;
+      }
+      currentUser = data.user;
+      guestMode = false;
+      localStorage.removeItem('safebuddy:guestMode');
+      showApp();
+    } else {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) { authErrorEl.textContent = error.message; return; }
+      currentUser = data.user;
+      guestMode = false;
+      localStorage.removeItem('safebuddy:guestMode');
+      showApp();
+    }
+  } catch (e) {
+    authErrorEl.textContent = 'Something went wrong. Please try again.';
+  } finally {
+    authSubmitBtn.disabled = false;
+  }
+});
+
+/* ---------- Google OAuth ---------- */
+const authGoogleBtn = document.getElementById('auth-google-btn');
+authGoogleBtn.addEventListener('click', async () => {
+  if (!supabaseConfigured) {
+    authErrorEl.textContent = 'Accounts aren\u2019t set up yet. Use "Continue as guest" for now.';
+    return;
+  }
+  try {
+    await supabaseClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.href }
+    });
+  } catch (e) {
+    authErrorEl.textContent = 'Could not start Google sign-in. Please try again.';
+  }
+});
+
+/* ---------- phone OTP login ---------- */
+const authPhoneInput = document.getElementById('auth-phone');
+const authPhoneSendBtn = document.getElementById('auth-phone-send-btn');
+const authPhoneStepNumber = document.getElementById('auth-phone-step-number');
+const authPhoneStepCode = document.getElementById('auth-phone-step-code');
+const authPhoneCodeInput = document.getElementById('auth-phone-code');
+const authPhoneVerifyBtn = document.getElementById('auth-phone-verify-btn');
+const authPhoneChangeBtn = document.getElementById('auth-phone-change-btn');
+const authPhoneErrorEl = document.getElementById('auth-phone-error');
+let pendingPhone = '';
+
+authPhoneSendBtn.addEventListener('click', async () => {
+  authPhoneErrorEl.textContent = '';
+  if (!supabaseConfigured) {
+    authPhoneErrorEl.textContent = 'Accounts aren\u2019t set up yet. Use "Continue as guest" for now.';
+    return;
+  }
+  const phone = authPhoneInput.value.trim();
+  if (!phone) {
+    authPhoneErrorEl.textContent = 'Enter your phone number, including country code.';
+    return;
+  }
+  authPhoneSendBtn.disabled = true;
+  try {
+    const { error } = await supabaseClient.auth.signInWithOtp({ phone });
+    if (error) { authPhoneErrorEl.textContent = error.message; return; }
+    pendingPhone = phone;
+    authPhoneStepNumber.style.display = 'none';
+    authPhoneStepCode.style.display = 'flex';
+  } catch (e) {
+    authPhoneErrorEl.textContent = 'Could not send a code. Please try again.';
+  } finally {
+    authPhoneSendBtn.disabled = false;
+  }
+});
+
+authPhoneVerifyBtn.addEventListener('click', async () => {
+  authPhoneErrorEl.textContent = '';
+  const code = authPhoneCodeInput.value.trim();
+  if (!code) {
+    authPhoneErrorEl.textContent = 'Enter the code you were texted.';
+    return;
+  }
+  authPhoneVerifyBtn.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.auth.verifyOtp({ phone: pendingPhone, token: code, type: 'sms' });
+    if (error) { authPhoneErrorEl.textContent = error.message; return; }
+    currentUser = data.user;
+    guestMode = false;
+    localStorage.removeItem('safebuddy:guestMode');
+    showApp();
+  } catch (e) {
+    authPhoneErrorEl.textContent = 'Could not verify that code. Please try again.';
+  } finally {
+    authPhoneVerifyBtn.disabled = false;
+  }
+});
+
+authPhoneChangeBtn.addEventListener('click', () => {
+  authPhoneErrorEl.textContent = '';
+  authPhoneCodeInput.value = '';
+  authPhoneStepCode.style.display = 'none';
+  authPhoneStepNumber.style.display = 'flex';
+});
+
+authGuestBtn.addEventListener('click', () => {
+  guestMode = true;
+  currentUser = null;
+  localStorage.setItem('safebuddy:guestMode', 'true');
+  showApp();
+});
+
+async function initAuth() {
+  if (localStorage.getItem('safebuddy:guestMode') === 'true') {
+    guestMode = true;
+    showApp();
+    return;
+  }
+  if (supabaseConfigured) {
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      if (data && data.session && data.session.user) {
+        currentUser = data.session.user;
+        showApp();
+        return;
+      }
+    } catch (e) {}
+  }
+  showAuthScreen();
+}
+initAuth();
+
+/* ---------- account panel (inside Talk tab) ---------- */
+const accountBtn = document.getElementById('account-btn');
+const accountPanel = document.getElementById('account-panel');
+const accountStatusTitle = document.getElementById('account-status-title');
+const accountStatusSub = document.getElementById('account-status-sub');
+const accountActionBtn = document.getElementById('account-action-btn');
+
+function updateAccountPanel() {
+  if (currentUser) {
+    accountStatusTitle.textContent = 'Logged in';
+    accountStatusSub.textContent = currentUser.email + ' \u00b7 synced across devices.';
+    accountActionBtn.textContent = 'Log out';
+  } else {
+    accountStatusTitle.textContent = 'Guest mode (this device only)';
+    accountStatusSub.textContent = "Your data stays on this device and isn't backed up.";
+    accountActionBtn.textContent = 'Log in / Sign up';
+  }
+}
+
+accountBtn.addEventListener('click', () => {
+  accountPanel.classList.toggle('open');
+});
+
+accountActionBtn.addEventListener('click', async () => {
+  if (currentUser) {
+    if (supabaseClient) { try { await supabaseClient.auth.signOut(); } catch (e) {} }
+    currentUser = null;
+    accountPanel.classList.remove('open');
+    showAuthScreen();
+  } else {
+    localStorage.removeItem('safebuddy:guestMode');
+    guestMode = false;
+    accountPanel.classList.remove('open');
+    showAuthScreen();
+  }
+});
+
+const tabButtons = document.querySelectorAll('.tab-btn');
+const viewTalk = document.getElementById('view-talk');
+const viewDiary = document.getElementById('view-diary');
+const viewBreathe = document.getElementById('view-breathe');
+const viewMood = document.getElementById('view-mood');
+
+tabButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    tabButtons.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    viewTalk.classList.remove('active');
+    viewDiary.classList.remove('active');
+    viewBreathe.classList.remove('active');
+    viewMood.classList.remove('active');
+    if (btn.dataset.tab === 'talk') {
+      viewTalk.classList.add('active');
+    } else if (btn.dataset.tab === 'diary') {
+      viewDiary.classList.add('active');
+      relockDiary();
+    } else if (btn.dataset.tab === 'breathe') {
+      viewBreathe.classList.add('active');
+    } else {
+      viewMood.classList.add('active');
+      renderMoodTab();
+    }
+    if (btn.dataset.tab !== 'breathe') {
+      stopBreathing();
+    }
+  });
+});
+
+const chatEl = document.getElementById('chat');
+const composer = document.getElementById('composer');
+const sendBtn = document.getElementById('send-btn');
+const moodRow = document.getElementById('mood-row');
+const dateLabel = document.getElementById('date-label');
+
+dateLabel.textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+let selectedMood = null;
+let history = [];
+
+const SYSTEM_PROMPT = `You are the voice inside "SafeBuddy," a gentle self-reflection companion app. You are not a therapist and never claim to be one or diagnose anything. Your role:
+- Listen closely and reflect back what the person shares, in warm, plain, unhurried language.
+- Ask at most one gentle follow-up question at a time, only when it helps the person go deeper into their own thinking. Don't interrogate.
+- Never pathologize normal emotions. Never assign a clinical label or diagnosis.
+- Don't give generic "have you tried..." advice lists. Prioritize understanding over fixing.
+- Keep responses short: 2-5 sentences, conversational, no bullet points, no headers.
+- If the person expresses intent to harm themselves or others, describes an active crisis, or otherwise sounds like they may be in real danger or serious distress, gently and directly encourage them to reach out to a crisis line, and stay warm and present rather than clinical. Do not attempt to talk them out of it alone or provide any method-related information.
+- If they mention a mood check-in value, you can acknowledge it naturally once, without repeating it like a report.
+
+If, and only if, the message you're responding to sounds like a real crisis or serious risk (self-harm, suicidal thoughts, harm to others, abuse, or a similar acute situation), end your reply with a new line containing exactly: [[SHOW_RESOURCES]]
+Do not include that line for ordinary sadness, stress, or venting — only for genuine acute risk. Never mention this marker to the person or explain that you're adding it.`;
+
+function addBubble(role, text) {
+  const div = document.createElement('div');
+  div.className = 'bubble ' + role;
+  div.textContent = text;
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return div;
+}
+
+function addTyping() {
+  const div = document.createElement('div');
+  div.className = 'bubble assistant typing';
+  div.textContent = 'thinking...';
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return div;
+}
+
+async function callClaude(userText) {
+  history.push({ role: 'user', content: userText });
+  const typingBubble = addTyping();
+  sendBtn.disabled = true;
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: history
+      })
+    });
+    const data = await response.json();
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    let reply = textBlock ? textBlock.text : "I'm having trouble finding words right now. Could you try saying that again?";
+    let shouldShowResources = false;
+    if (reply.includes('[[SHOW_RESOURCES]]')) {
+      shouldShowResources = true;
+      reply = reply.replace('[[SHOW_RESOURCES]]', '').trim();
+    }
+    typingBubble.remove();
+    addBubble('assistant', reply);
+    history.push({ role: 'assistant', content: reply });
+    if (shouldShowResources) {
+      document.getElementById('crisis-panel').classList.add('visible');
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+  } catch (err) {
+    typingBubble.remove();
+    addBubble('assistant', "Something went wrong on my end. Mind trying again in a moment?");
+    console.error(err);
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+
+function sendMessage() {
+  const text = composer.value.trim();
+  if (!text) return;
+  addBubble('user', text);
+  composer.value = '';
+  composer.style.height = 'auto';
+  callClaude(text);
+}
+
+sendBtn.addEventListener('click', sendMessage);
+composer.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+composer.addEventListener('input', () => {
+  composer.style.height = 'auto';
+  composer.style.height = Math.min(composer.scrollHeight, 90) + 'px';
+});
+
+const MOOD_VALUES = { rough: 1, low: 2, okay: 3, good: 4, great: 5 };
+
+moodRow.addEventListener('click', (e) => {
+  const btn = e.target.closest('.mood-pill');
+  if (!btn) return;
+  [...moodRow.children].forEach(c => c.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedMood = btn.dataset.mood;
+  const moodText = "I'm feeling " + selectedMood + " today.";
+  addBubble('user', moodText);
+  callClaude(moodText);
+  const checkinId = 'mood:checkin:' + Date.now();
+  storageSet(checkinId, JSON.stringify({ mood: selectedMood, value: MOOD_VALUES[selectedMood], createdAt: Date.now() }));
+});
+
+document.getElementById('crisis-dismiss').addEventListener('click', () => {
+  document.getElementById('crisis-panel').classList.remove('visible');
+});
+
+const REGION_NAMES = { us: 'the US', in: 'India', uk: 'the UK', ca: 'Canada', au: 'Australia' };
+
+function setRegion(region) {
+  [...document.querySelectorAll('.region-btn')].forEach(b => {
+    b.classList.toggle('selected', b.dataset.region === region);
+  });
+  document.querySelectorAll('.region-list').forEach(list => {
+    list.style.display = list.dataset.regionList === region ? 'flex' : 'none';
+  });
+}
+
+function detectRegion() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (tz.includes('Kolkata') || tz.includes('Calcutta')) return 'in';
+    if (tz.startsWith('Europe/London')) return 'uk';
+    if (tz.startsWith('Australia/')) return 'au';
+    if (['America/Toronto','America/Vancouver','America/Winnipeg','America/Edmonton','America/Halifax','America/St_Johns','America/Regina'].includes(tz)) return 'ca';
+    if (tz.startsWith('America/')) return 'us';
+  } catch (e) {}
+  const lang = navigator.language || '';
+  const country = (lang.split('-')[1] || '').toUpperCase();
+  const map = { IN: 'in', GB: 'uk', CA: 'ca', AU: 'au', US: 'us' };
+  return map[country] || 'us';
+}
+
+const detected = detectRegion();
+setRegion(detected);
+document.getElementById('region-detected').textContent = 'Showing numbers for ' + REGION_NAMES[detected] + ', based on your device settings.';
+
+document.getElementById('region-toggle').addEventListener('click', (e) => {
+  const btn = e.target.closest('.region-btn');
+  if (!btn) return;
+  const region = btn.dataset.region;
+  setRegion(region);
+  document.getElementById('region-detected').textContent = 'Showing numbers for ' + REGION_NAMES[region] + '.';
+});
+
+addBubble('assistant', "Hi. I'm glad you stopped by. Tap how you're feeling above, or just start typing whatever's on your mind — there's no wrong way to begin.");
+
+function simpleHash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) + h) + str.charCodeAt(i);
+    h = h & h;
+  }
+  return String(h);
+}
+
+const diaryLockEl = document.getElementById('diary-lock');
+const diaryUnlockedEl = document.getElementById('diary-unlocked');
+const diaryEditorViewEl = document.getElementById('diary-editor-view');
+const gratitudeEditorViewEl = document.getElementById('gratitude-editor-view');
+const diaryFab = document.getElementById('diary-fab');
+const pinDotsEl = document.getElementById('pin-dots');
+const pinErrorEl = document.getElementById('pin-error');
+const lockTitleEl = document.getElementById('lock-title');
+const lockSubEl = document.getElementById('lock-sub');
+
+let diaryUnlocked = false;
+let pinEntryStage = 'checking';
+let pinBuffer = '';
+let firstPinEntry = '';
+let storedPinHash = null;
+let diarySubTab = 'entries';
+
+function showDiaryLockScreen() {
+  diaryLockEl.style.display = 'flex';
+  diaryUnlockedEl.style.display = 'none';
+  diaryEditorViewEl.style.display = 'none';
+  gratitudeEditorViewEl.style.display = 'none';
+  diaryFab.style.display = 'none';
+}
+function showDiaryUnlockedScreen() {
+  diaryLockEl.style.display = 'none';
+  diaryUnlockedEl.style.display = 'flex';
+  diaryEditorViewEl.style.display = 'none';
+  gratitudeEditorViewEl.style.display = 'none';
+  diaryFab.style.display = 'flex';
+  if (diarySubTab === 'entries') {
+    loadDiaryEntries();
+  } else {
+    loadGratitudeEntries();
+  }
+}
+function showDiaryEditorScreen() {
+  diaryLockEl.style.display = 'none';
+  diaryUnlockedEl.style.display = 'none';
+  diaryEditorViewEl.style.display = 'flex';
+  gratitudeEditorViewEl.style.display = 'none';
+  diaryFab.style.display = 'none';
+}
+function showGratitudeEditorScreen() {
+  diaryLockEl.style.display = 'none';
+  diaryUnlockedEl.style.display = 'none';
+  diaryEditorViewEl.style.display = 'none';
+  gratitudeEditorViewEl.style.display = 'flex';
+  diaryFab.style.display = 'none';
+}
+
+function updatePinDots() {
+  const dots = pinDotsEl.children;
+  for (let i = 0; i < 4; i++) {
+    dots[i].classList.toggle('filled', i < pinBuffer.length);
+  }
+}
+
+async function relockDiary() {
+  diaryUnlocked = false;
+  pinBuffer = '';
+  firstPinEntry = '';
+  pinErrorEl.textContent = '';
+  updatePinDots();
+  storedPinHash = await storageGet('diary:pin');
+  if (storedPinHash) {
+    pinEntryStage = 'unlock';
+    lockTitleEl.textContent = 'Enter your PIN';
+    lockSubEl.textContent = 'This unlocks your private diary.';
+  } else {
+    pinEntryStage = 'create';
+    lockTitleEl.textContent = 'Create a PIN';
+    lockSubEl.textContent = 'Choose a 4-digit PIN to keep your diary private. This is a simple privacy lock, not full encryption.';
+  }
+  showDiaryLockScreen();
+}
+
+async function handlePinComplete() {
+  if (pinEntryStage === 'create') {
+    if (!firstPinEntry) {
+      firstPinEntry = pinBuffer;
+      pinBuffer = '';
+      updatePinDots();
+      lockTitleEl.textContent = 'Confirm your PIN';
+      lockSubEl.textContent = 'Enter it once more.';
+      return;
+    } else {
+      if (pinBuffer === firstPinEntry) {
+        await storageSet('diary:pin', simpleHash(pinBuffer));
+        diaryUnlocked = true;
+        showDiaryUnlockedScreen();
+      } else {
+        pinErrorEl.textContent = "Those didn't match. Let's try again.";
+        firstPinEntry = '';
+        pinBuffer = '';
+        updatePinDots();
+        lockTitleEl.textContent = 'Create a PIN';
+        lockSubEl.textContent = 'Choose a 4-digit PIN to keep your diary private.';
+      }
+    }
+  } else if (pinEntryStage === 'unlock') {
+    if (simpleHash(pinBuffer) === storedPinHash) {
+      diaryUnlocked = true;
+      pinErrorEl.textContent = '';
+      showDiaryUnlockedScreen();
+    } else {
+      pinErrorEl.textContent = 'Wrong PIN. Try again.';
+      pinBuffer = '';
+      updatePinDots();
+    }
+  }
+}
+
+document.getElementById('keypad').addEventListener('click', (e) => {
+  const btn = e.target.closest('.key-btn');
+  if (!btn) return;
+  const key = btn.dataset.key;
+  if (key === 'back') {
+    pinBuffer = pinBuffer.slice(0, -1);
+    updatePinDots();
+    return;
+  }
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += key;
+  updatePinDots();
+  if (pinBuffer.length === 4) {
+    setTimeout(handlePinComplete, 120);
+  }
+});
+
+document.getElementById('diary-forgot').addEventListener('click', async () => {
+  const sure = confirm('This will permanently erase all diary entries and gratitude entries, and let you set a new PIN. Continue?');
+  if (!sure) return;
+  const entryKeys = await storageListKeys('diary:entry:');
+  for (const k of entryKeys) { await storageDelete(k); }
+  const gratitudeKeys = await storageListKeys('gratitude:entry:');
+  for (const k of gratitudeKeys) { await storageDelete(k); }
+  await storageDelete('diary:pin');
+  pinBuffer = '';
+  firstPinEntry = '';
+  storedPinHash = null;
+  pinEntryStage = 'create';
+  lockTitleEl.textContent = 'Create a PIN';
+  lockSubEl.textContent = 'Choose a 4-digit PIN to keep your diary private.';
+  updatePinDots();
+});
+
+document.getElementById('lock-again-btn').addEventListener('click', relockDiary);
+
+const diaryListEl = document.getElementById('diary-list');
+const entryTitleInput = document.getElementById('entry-title');
+const entryBodyInput = document.getElementById('entry-body');
+const emojiRowEl = document.getElementById('emoji-row');
+let currentEntryId = null;
+let selectedEmoji = null;
+
+emojiRowEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.emoji-pill');
+  if (!btn) return;
+  const emoji = btn.dataset.emoji;
+  if (selectedEmoji === emoji) {
+    selectedEmoji = null;
+  } else {
+    selectedEmoji = emoji;
+  }
+  [...emojiRowEl.children].forEach(c => c.classList.toggle('selected', c.dataset.emoji === selectedEmoji));
+});
+
+async function loadDiaryEntries() {
+  diaryListEl.innerHTML = '';
+  const keys = await storageListKeys('diary:entry:');
+  if (!keys.length) {
+    diaryListEl.innerHTML = '<div class="diary-empty">No entries yet.<br/>Tap + to write your first one.</div>';
+    return;
+  }
+  const entries = [];
+  for (const k of keys) {
+    const raw = await storageGet(k);
+    if (!raw) continue;
+    try { entries.push(JSON.parse(raw)); } catch (e) {}
+  }
+  entries.sort((a, b) => b.createdAt - a.createdAt);
+  entries.forEach(entry => {
+    const card = document.createElement('div');
+    card.className = 'diary-entry';
+    const dateStr = new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    card.innerHTML =
+      '<div class="diary-entry-top"><span class="diary-entry-date">' + dateStr + '</span></div>' +
+      '<p class="diary-entry-title"><span class="diary-entry-emoji">' + (entry.emoji || '') + '</span>' + (entry.title || 'Untitled') + '</p>' +
+      '<p class="diary-entry-preview"></p>';
+    card.querySelector('.diary-entry-preview').textContent = entry.body || '';
+    card.addEventListener('click', () => openEditor(entry));
+    diaryListEl.appendChild(card);
+  });
+}
+
+function openEditor(entry) {
+  currentEntryId = entry ? entry.id : null;
+  entryTitleInput.value = entry ? entry.title || '' : '';
+  entryBodyInput.value = entry ? entry.body || '' : '';
+  selectedEmoji = entry ? (entry.emoji || null) : null;
+  [...emojiRowEl.children].forEach(c => c.classList.toggle('selected', c.dataset.emoji === selectedEmoji));
+  document.getElementById('editor-delete-btn').style.visibility = entry ? 'visible' : 'hidden';
+  showDiaryEditorScreen();
+  entryTitleInput.focus();
+}
+
+document.getElementById('editor-back-btn').addEventListener('click', () => {
+  showDiaryUnlockedScreen();
+});
+
+document.getElementById('save-entry-btn').addEventListener('click', async () => {
+  const title = entryTitleInput.value.trim();
+  const body = entryBodyInput.value.trim();
+  if (!title && !body) {
+    showDiaryUnlockedScreen();
+    return;
+  }
+  const id = currentEntryId || ('e' + Date.now());
+  const createdAt = currentEntryId ? (await getEntryCreatedAt(id)) : Date.now();
+  const entry = { id: id, title: title, body: body, emoji: selectedEmoji, createdAt: createdAt };
+  await storageSet('diary:entry:' + id, JSON.stringify(entry));
+  showDiaryUnlockedScreen();
+});
+
+async function getEntryCreatedAt(id) {
+  const raw = await storageGet('diary:entry:' + id);
+  if (!raw) return Date.now();
+  try { return JSON.parse(raw).createdAt || Date.now(); } catch (e) { return Date.now(); }
+}
+
+document.getElementById('editor-delete-btn').addEventListener('click', async () => {
+  if (!currentEntryId) { showDiaryUnlockedScreen(); return; }
+  const sure = confirm('Delete this entry?');
+  if (!sure) return;
+  await storageDelete('diary:entry:' + currentEntryId);
+  showDiaryUnlockedScreen();
+});
+
+/* ---------- diary sub-nav: Entries / Gratitude ---------- */
+document.getElementById('diary-subnav').addEventListener('click', (e) => {
+  const btn = e.target.closest('.subnav-btn');
+  if (!btn) return;
+  diarySubTab = btn.dataset.sub;
+  [...document.getElementById('diary-subnav').children].forEach(c => c.classList.toggle('selected', c === btn));
+  diaryListEl.style.display = diarySubTab === 'entries' ? 'flex' : 'none';
+  gratitudeListEl.style.display = diarySubTab === 'gratitude' ? 'flex' : 'none';
+  if (diarySubTab === 'entries') {
+    loadDiaryEntries();
+  } else {
+    loadGratitudeEntries();
+  }
+});
+
+/* ---------- gratitude entries ---------- */
+const REFLECTION_PROMPTS = [
+  'What made you smile today?',
+  "What's one thing you handled well today?",
+  'Who or what supported you today?',
+  "What's a small comfort you noticed today?",
+  'What are you looking forward to?',
+  "What's something you learned about yourself recently?"
+];
+
+const gratitudeListEl = document.getElementById('gratitude-list');
+const gratitudeInput1 = document.getElementById('gratitude-1');
+const gratitudeInput2 = document.getElementById('gratitude-2');
+const gratitudeInput3 = document.getElementById('gratitude-3');
+const reflectionAnswerInput = document.getElementById('reflection-answer');
+const reflectionPromptLabel = document.getElementById('reflection-prompt-label');
+let currentGratitudeId = null;
+
+async function loadGratitudeEntries() {
+  gratitudeListEl.innerHTML = '';
+  const keys = await storageListKeys('gratitude:entry:');
+  if (!keys.length) {
+    gratitudeListEl.innerHTML = '<div class="diary-empty">No gratitude entries yet.<br/>Tap + to add today\'s.</div>';
+    return;
+  }
+  const entries = [];
+  for (const k of keys) {
+    const raw = await storageGet(k);
+    if (!raw) continue;
+    try { entries.push(JSON.parse(raw)); } catch (e) {}
+  }
+  entries.sort((a, b) => b.createdAt - a.createdAt);
+  entries.forEach(entry => {
+    const card = document.createElement('div');
+    card.className = 'diary-entry';
+    const dateStr = new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const items = (entry.gratitudes || []).filter(g => g && g.trim());
+    const preview = document.createElement('div');
+    preview.className = 'diary-entry-top';
+    preview.innerHTML = '<span class="diary-entry-date">' + dateStr + '</span>';
+    card.appendChild(preview);
+    const list = document.createElement('p');
+    list.className = 'gratitude-entry-preview';
+    items.forEach(g => {
+      const span = document.createElement('span');
+      span.textContent = '• ' + g;
+      list.appendChild(span);
+    });
+    card.appendChild(list);
+    card.addEventListener('click', () => openGratitudeEditor(entry));
+    gratitudeListEl.appendChild(card);
+  });
+}
+
+function openGratitudeEditor(entry) {
+  currentGratitudeId = entry ? entry.id : null;
+  gratitudeInput1.value = entry ? (entry.gratitudes && entry.gratitudes[0]) || '' : '';
+  gratitudeInput2.value = entry ? (entry.gratitudes && entry.gratitudes[1]) || '' : '';
+  gratitudeInput3.value = entry ? (entry.gratitudes && entry.gratitudes[2]) || '' : '';
+  reflectionAnswerInput.value = entry ? entry.reflection || '' : '';
+  const prompt = entry ? entry.prompt : REFLECTION_PROMPTS[Math.floor(Math.random() * REFLECTION_PROMPTS.length)];
+  reflectionPromptLabel.textContent = prompt;
+  document.getElementById('gratitude-delete-btn').style.visibility = entry ? 'visible' : 'hidden';
+  showGratitudeEditorScreen();
+  gratitudeInput1.focus();
+}
+
+diaryFab.addEventListener('click', () => {
+  if (diarySubTab === 'entries') {
+    openEditor(null);
+  } else {
+    openGratitudeEditor(null);
+  }
+});
+
+document.getElementById('gratitude-back-btn').addEventListener('click', () => {
+  showDiaryUnlockedScreen();
+});
+
+document.getElementById('save-gratitude-btn').addEventListener('click', async () => {
+  const g1 = gratitudeInput1.value.trim();
+  const g2 = gratitudeInput2.value.trim();
+  const g3 = gratitudeInput3.value.trim();
+  const reflection = reflectionAnswerInput.value.trim();
+  if (!g1 && !g2 && !g3 && !reflection) {
+    showDiaryUnlockedScreen();
+    return;
+  }
+  const id = currentGratitudeId || ('g' + Date.now());
+  const createdAt = currentGratitudeId ? (await getGratitudeCreatedAt(id)) : Date.now();
+  const entry = {
+    id: id,
+    gratitudes: [g1, g2, g3],
+    prompt: reflectionPromptLabel.textContent,
+    reflection: reflection,
+    createdAt: createdAt
+  };
+  await storageSet('gratitude:entry:' + id, JSON.stringify(entry));
+  showDiaryUnlockedScreen();
+});
+
+async function getGratitudeCreatedAt(id) {
+  const raw = await storageGet('gratitude:entry:' + id);
+  if (!raw) return Date.now();
+  try { return JSON.parse(raw).createdAt || Date.now(); } catch (e) { return Date.now(); }
+}
+
+document.getElementById('gratitude-delete-btn').addEventListener('click', async () => {
+  if (!currentGratitudeId) { showDiaryUnlockedScreen(); return; }
+  const sure = confirm('Delete this gratitude entry?');
+  if (!sure) return;
+  await storageDelete('gratitude:entry:' + currentGratitudeId);
+  showDiaryUnlockedScreen();
+});
+
+diaryLockEl.style.display = 'flex';
+diaryUnlockedEl.style.display = 'none';
+diaryEditorViewEl.style.display = 'none';
+diaryFab.style.display = 'none';
+
+const BREATHE_PATTERNS = {
+  box: [
+    { label: 'Breathe in', seconds: 4, scale: 1.7 },
+    { label: 'Hold', seconds: 4, scale: 1.7 },
+    { label: 'Breathe out', seconds: 4, scale: 1.0 },
+    { label: 'Hold', seconds: 4, scale: 1.0 }
+  ],
+  calm478: [
+    { label: 'Breathe in', seconds: 4, scale: 1.7 },
+    { label: 'Hold', seconds: 7, scale: 1.7 },
+    { label: 'Breathe out', seconds: 8, scale: 1.0 }
+  ],
+  simple: [
+    { label: 'Breathe in', seconds: 4, scale: 1.7 },
+    { label: 'Breathe out', seconds: 6, scale: 1.0 }
+  ]
+};
+
+let currentPatternKey = 'box';
+let breathingActive = false;
+let breathePhaseIndex = 0;
+let breatheCycleCount = 0;
+let breatheTimeoutId = null;
+let breatheCountdownIntervalId = null;
+
+const breatheCircleEl = document.getElementById('breathe-circle');
+const breathePhaseTextEl = document.getElementById('breathe-phase-text');
+const breatheCycleCountEl = document.getElementById('breathe-cycle-count');
+const breatheStartBtn = document.getElementById('breathe-start-btn');
+const patternRowEl = document.getElementById('pattern-row');
+
+patternRowEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.pattern-btn');
+  if (!btn || breathingActive) return;
+  currentPatternKey = btn.dataset.pattern;
+  [...patternRowEl.children].forEach(c => c.classList.toggle('selected', c === btn));
+});
+
+function runBreathePhase() {
+  const pattern = BREATHE_PATTERNS[currentPatternKey];
+  const phase = pattern[breathePhaseIndex];
+  const baseSize = 120;
+  const size = Math.round(baseSize * phase.scale);
+  breatheCircleEl.style.width = size + 'px';
+  breatheCircleEl.style.height = size + 'px';
+  breatheCircleEl.style.transitionDuration = phase.seconds + 's';
+
+  let remaining = phase.seconds;
+  breathePhaseTextEl.textContent = phase.label + ' · ' + remaining;
+  clearInterval(breatheCountdownIntervalId);
+  breatheCountdownIntervalId = setInterval(() => {
+    remaining -= 1;
+    if (remaining > 0) {
+      breathePhaseTextEl.textContent = phase.label + ' · ' + remaining;
+    }
+  }, 1000);
+
+  breatheTimeoutId = setTimeout(() => {
+    clearInterval(breatheCountdownIntervalId);
+    breathePhaseIndex += 1;
+    if (breathePhaseIndex >= pattern.length) {
+      breathePhaseIndex = 0;
+      breatheCycleCount += 1;
+      breatheCycleCountEl.textContent = breatheCycleCount + (breatheCycleCount === 1 ? ' cycle' : ' cycles') + ' so far';
+    }
+    if (breathingActive) runBreathePhase();
+  }, phase.seconds * 1000);
+}
+
+function startBreathing() {
+  breathingActive = true;
+  breathePhaseIndex = 0;
+  breatheCycleCount = 0;
+  breatheCycleCountEl.textContent = '';
+  breatheStartBtn.textContent = 'Stop';
+  breatheStartBtn.classList.add('active');
+  runBreathePhase();
+}
+
+function stopBreathing() {
+  breathingActive = false;
+  clearTimeout(breatheTimeoutId);
+  clearInterval(breatheCountdownIntervalId);
+  breatheCircleEl.style.width = '120px';
+  breatheCircleEl.style.height = '120px';
+  breatheCircleEl.style.transitionDuration = '1s';
+  breathePhaseTextEl.textContent = 'Ready';
+  breatheStartBtn.textContent = 'Start';
+  breatheStartBtn.classList.remove('active');
+}
+
+breatheStartBtn.addEventListener('click', () => {
+  if (breathingActive) {
+    stopBreathing();
+  } else {
+    startBreathing();
+  }
+});
+
+/* ---------- gentle check-in reminders ---------- */
+const AFFIRMATIONS = [
+  "You matter, even on the days that feel heavy.",
+  "You're allowed to take up space and ask for support.",
+  "Whatever today's been like, you're doing better than you think.",
+  "You don't have to earn rest or kindness from yourself.",
+  "Just checking in — you're important."
+];
+
+const remindersBellBtn = document.getElementById('reminders-bell-btn');
+const remindersPanel = document.getElementById('reminders-panel');
+const remindersStatusEl = document.getElementById('reminders-status');
+const remindersFreqRow = document.getElementById('reminders-freq-row');
+const remindersToggleBtn = document.getElementById('reminders-toggle-btn');
+const reminderBanner = document.getElementById('reminder-banner');
+const reminderBannerText = document.getElementById('reminder-banner-text');
+const reminderBannerDismiss = document.getElementById('reminder-banner-dismiss');
+
+let remindersEnabled = false;
+let remindersFrequencyMins = 240;
+
+function pickReminderMessage() {
+  const affirmation = AFFIRMATIONS[Math.floor(Math.random() * AFFIRMATIONS.length)];
+  return affirmation + " How are you doing right now?";
+}
+
+function updateRemindersUI() {
+  [...remindersFreqRow.children].forEach(b => {
+    b.classList.toggle('selected', parseInt(b.dataset.mins, 10) === remindersFrequencyMins);
+  });
+  if (remindersEnabled) {
+    remindersToggleBtn.textContent = 'Turn off reminders';
+    remindersToggleBtn.classList.add('active');
+    const label = remindersFrequencyMins === 1440 ? 'once a day' : 'every ' + (remindersFrequencyMins / 60) + ' hours';
+    remindersStatusEl.textContent = 'On — a gentle check-in ' + label + ', while SafeBuddy is open.';
+  } else {
+    remindersToggleBtn.textContent = 'Turn on reminders';
+    remindersToggleBtn.classList.remove('active');
+    remindersStatusEl.textContent = "Off — you'll only hear from SafeBuddy when you open it.";
+  }
+}
+
+async function loadReminderSettings() {
+  const enabledRaw = await storageGet('reminders:enabled');
+  const freqRaw = await storageGet('reminders:frequencyMins');
+  remindersEnabled = enabledRaw === 'true';
+  remindersFrequencyMins = freqRaw ? parseInt(freqRaw, 10) : 240;
+  updateRemindersUI();
+}
+loadReminderSettings();
+
+remindersBellBtn.addEventListener('click', () => {
+  remindersPanel.classList.toggle('open');
+});
+
+remindersFreqRow.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.freq-btn');
+  if (!btn) return;
+  remindersFrequencyMins = parseInt(btn.dataset.mins, 10);
+  await storageSet('reminders:frequencyMins', String(remindersFrequencyMins));
+  updateRemindersUI();
+});
+
+remindersToggleBtn.addEventListener('click', async () => {
+  if (remindersEnabled) {
+    remindersEnabled = false;
+    await storageSet('reminders:enabled', 'false');
+    updateRemindersUI();
+    return;
+  }
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    try { await Notification.requestPermission(); } catch (e) {}
+  }
+  remindersEnabled = true;
+  await storageSet('reminders:enabled', 'true');
+  await storageSet('reminders:lastShown', String(Date.now()));
+  updateRemindersUI();
+});
+
+reminderBannerDismiss.addEventListener('click', () => {
+  reminderBanner.classList.remove('visible');
+});
+
+async function fireReminder() {
+  const message = pickReminderMessage();
+  let usedNotification = false;
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      const n = new Notification('SafeBuddy', { body: message });
+      n.onclick = () => { window.focus(); };
+      usedNotification = true;
+    } catch (e) {}
+  }
+  if (!usedNotification) {
+    reminderBannerText.textContent = message;
+    reminderBanner.classList.add('visible');
+  }
+  await storageSet('reminders:lastShown', String(Date.now()));
+}
+
+async function checkReminders() {
+  if (!remindersEnabled) return;
+  const lastShownRaw = await storageGet('reminders:lastShown');
+  const lastShown = lastShownRaw ? parseInt(lastShownRaw, 10) : 0;
+  const elapsedMs = Date.now() - lastShown;
+  if (elapsedMs >= remindersFrequencyMins * 60 * 1000) {
+    fireReminder();
+  }
+}
+
+setInterval(checkReminders, 60 * 1000);
+
+/* ---------- mood chart / calendar ---------- */
+const EMOJI_VALUES = { '😞': 1, '😔': 2, '😢': 2, '😡': 1, '😰': 2, '😐': 3, '😴': 3, '🙂': 4, '😄': 5, '❤️': 5 };
+const VALUE_EMOJI = { 1: '😞', 2: '😔', 3: '😐', 4: '🙂', 5: '😄' };
+
+let moodCurrentMonth = new Date();
+moodCurrentMonth.setDate(1);
+
+function dateKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+async function gatherMoodPoints() {
+  const points = [];
+  const checkinKeys = await storageListKeys('mood:checkin:');
+  for (const k of checkinKeys) {
+    const raw = await storageGet(k);
+    if (!raw) continue;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj.value && obj.createdAt) points.push({ value: obj.value, createdAt: obj.createdAt });
+    } catch (e) {}
+  }
+  const entryKeys = await storageListKeys('diary:entry:');
+  for (const k of entryKeys) {
+    const raw = await storageGet(k);
+    if (!raw) continue;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj.emoji && EMOJI_VALUES[obj.emoji] && obj.createdAt) {
+        points.push({ value: EMOJI_VALUES[obj.emoji], createdAt: obj.createdAt });
+      }
+    } catch (e) {}
+  }
+  return points;
+}
+
+function aggregateByDay(points) {
+  const byDay = {};
+  points.forEach(p => {
+    const d = new Date(p.createdAt);
+    const key = dateKey(d);
+    if (!byDay[key]) byDay[key] = [];
+    byDay[key].push(p.value);
+  });
+  const averages = {};
+  Object.keys(byDay).forEach(key => {
+    const vals = byDay[key];
+    averages[key] = vals.reduce((a, b) => a + b, 0) / vals.length;
+  });
+  return averages;
+}
+
+function renderCalendar(averages) {
+  const gridEl = document.getElementById('mood-calendar-grid');
+  const labelEl = document.getElementById('mood-month-label');
+  gridEl.innerHTML = '';
+  const year = moodCurrentMonth.getFullYear();
+  const month = moodCurrentMonth.getMonth();
+  labelEl.textContent = moodCurrentMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  const firstDay = new Date(year, month, 1);
+  const startWeekday = firstDay.getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  for (let i = 0; i < startWeekday; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'mood-day-cell empty';
+    gridEl.appendChild(empty);
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const d = new Date(year, month, day);
+    const key = dateKey(d);
+    const cell = document.createElement('div');
+    const avg = averages[key];
+    if (avg !== undefined) {
+      const rounded = Math.round(avg);
+      cell.className = 'mood-day-cell v' + rounded;
+      cell.innerHTML = '<span class="day-num">' + day + '</span><span class="day-emoji">' + (VALUE_EMOJI[rounded] || '') + '</span>';
+    } else {
+      cell.className = 'mood-day-cell';
+      cell.innerHTML = '<span class="day-num">' + day + '</span>';
+    }
+    gridEl.appendChild(cell);
+  }
+}
+
+function renderTrendChart(averages) {
+  const chartEl = document.getElementById('mood-trend-chart');
+  chartEl.innerHTML = '';
+  const today = new Date();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = dateKey(d);
+    const avg = averages[key];
+    const wrap = document.createElement('div');
+    wrap.className = 'mood-trend-bar-wrap';
+    const bar = document.createElement('div');
+    bar.className = 'mood-trend-bar';
+    const heightPct = avg !== undefined ? Math.max(8, (avg / 5) * 100) : 4;
+    bar.style.height = heightPct + '%';
+    if (avg !== undefined) {
+      const rounded = Math.round(avg);
+      const colorMap = { 1: '#E3C7BC', 2: '#EDDCC9', 3: '#DDD6C7', 4: '#D9E2D2', 5: '#C3D6BE' };
+      bar.style.background = colorMap[rounded];
+    }
+    const label = document.createElement('span');
+    label.className = 'mood-trend-label';
+    label.textContent = d.toLocaleDateString(undefined, { day: 'numeric' });
+    wrap.appendChild(bar);
+    wrap.appendChild(label);
+    chartEl.appendChild(wrap);
+  }
+}
+
+async function renderMoodTab() {
+  const points = await gatherMoodPoints();
+  const averages = aggregateByDay(points);
+  renderCalendar(averages);
+  renderTrendChart(averages);
+  document.getElementById('mood-empty').style.display = points.length ? 'none' : 'block';
+}
+
+document.getElementById('mood-prev-month').addEventListener('click', async () => {
+  moodCurrentMonth.setMonth(moodCurrentMonth.getMonth() - 1);
+  const points = await gatherMoodPoints();
+  renderCalendar(aggregateByDay(points));
+});
+
+document.getElementById('mood-next-month').addEventListener('click', async () => {
+  moodCurrentMonth.setMonth(moodCurrentMonth.getMonth() + 1);
+  const points = await gatherMoodPoints();
+  renderCalendar(aggregateByDay(points));
+});
+</script>
+
+</body>
+</html>

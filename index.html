@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SafeBuddy — a quiet place to check in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #2B3A4A;
+    --sage: #7E9788;
+    --sage-dark: #5A7267;
+    --sand: #EDE6D6;
+    --paper: #FAF8F4;
+    --coral: #C97B63;
+    --coral-dark: #A85C46;
+    --charcoal: #33322E;
+    --muted: #8A8778;
+    --line: #DDD6C7;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    color: var(--charcoal);
+    background: var(--paper);
+    line-height: 1.6;
+  }
+  a { color: inherit; }
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* nav */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 0;
+  }
+  .nav-wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 24px 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 19px;
+    color: var(--ink);
+    text-decoration: none;
+    letter-spacing: -0.01em;
+  }
+  .nav-cta {
+    font-family: 'Inter', sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--paper);
+    background: var(--ink);
+    padding: 9px 18px;
+    border-radius: 999px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  /* hero */
+  .hero {
+    padding: 48px 0 20px 0;
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 40px;
+    align-items: center;
+  }
+  .eyebrow {
+    font-size: 12.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sage-dark);
+    font-weight: 600;
+    margin: 0 0 14px 0;
+  }
+  .hero h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 500;
+    font-size: 42px;
+    line-height: 1.15;
+    color: var(--ink);
+    margin: 0 0 18px 0;
+    letter-spacing: -0.01em;
+  }
+  .hero p.sub {
+    font-size: 16px;
+    color: var(--charcoal);
+    max-width: 440px;
+    margin: 0 0 28px 0;
+  }
+  .hero-ctas { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .btn-primary {
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 15px;
+    color: var(--paper);
+    background: var(--ink);
+    padding: 13px 26px;
+    border-radius: 999px;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn-note { font-size: 12.5px; color: var(--muted); }
+
+  /* phone mockup */
+  .mockup-wrap { display: flex; justify-content: center; }
+  .phone {
+    width: 230px;
+    height: 460px;
+    background: var(--paper);
+    border-radius: 30px;
+    border: 1px solid var(--line);
+    box-shadow: 0 20px 50px rgba(43,58,74,0.16);
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .phone .p-eyebrow { font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .phone .p-greet { font-family: 'Fraunces', serif; font-size: 16px; color: var(--ink); margin: 2px 0 6px 0; }
+  .phone .p-moods { display: flex; gap: 4px; }
+  .phone .p-pill { flex:1; border: 1px solid var(--line); border-radius: 999px; font-size: 8px; text-align:center; padding: 5px 0; color: var(--muted); }
+  .phone .p-pill.on { background: var(--sage); border-color: var(--sage); color: var(--paper); }
+  .phone .p-wave { height: 10px; }
+  .phone .p-bubble { max-width: 78%; padding: 7px 10px; border-radius: 12px; font-size: 9.5px; line-height: 1.4; }
+  .phone .p-bubble.a { background: var(--sand); color: var(--ink); align-self: flex-start; border-bottom-left-radius: 3px; }
+  .phone .p-bubble.u { background: var(--coral); color: var(--paper); align-self: flex-end; border-bottom-right-radius: 3px; }
+  .phone .p-chat { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .phone .p-input { margin-top: auto; border: 1px solid var(--line); border-radius: 999px; height: 26px; background: #fff; }
+  .phone .p-tabbar { display: flex; justify-content: space-around; border-top: 1px solid var(--line); padding-top: 8px; font-size: 7px; color: var(--muted); }
+  .phone .p-tabbar span.on { color: var(--ink); font-weight: 600; }
+
+  /* wave divider */
+  .wave-divider { display: block; width: 100%; height: 26px; margin: 8px 0; }
+
+  /* features */
+  .features { padding: 20px 0 10px 0; }
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-size: 26px;
+    color: var(--ink);
+    margin: 0 0 6px 0;
+    text-align: center;
+  }
+  .section-sub {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14.5px;
+    max-width: 480px;
+    margin: 0 auto 32px auto;
+  }
+  .feature-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .feature-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px 20px;
+  }
+  .feature-icon {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: var(--sand);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink);
+    margin-bottom: 14px;
+  }
+  .feature-icon svg { width: 18px; height: 18px; }
+  .feature-card h3 {
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--ink);
+    margin: 0 0 6px 0;
+  }
+  .feature-card p {
+    font-size: 13.5px;
+    color: var(--charcoal);
+    margin: 0;
+  }
+
+  /* trust */
+  .trust {
+    background: var(--sand);
+    border-radius: 24px;
+    padding: 36px 32px;
+    margin: 56px 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 22px;
+    align-items: flex-start;
+  }
+  .trust-icon {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--paper);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--sage-dark);
+    flex-shrink: 0;
+  }
+  .trust-icon svg { width: 20px; height: 20px; }
+  .trust h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 19px;
+    color: var(--ink);
+    margin: 0 0 8px 0;
+  }
+  .trust p { font-size: 14px; color: var(--charcoal); margin: 0 0 8px 0; }
+  .trust .crisis-line { font-size: 13px; color: var(--coral-dark); font-weight: 500; }
+
+  /* footer */
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 28px 0 40px 0;
+    text-align: center;
+  }
+  footer p { font-size: 12.5px; color: var(--muted); margin: 4px 0; }
+  footer .btn-primary { margin-top: 8px; }
+
+  @media (max-width: 720px) {
+    .hero { grid-template-columns: 1fr; }
+    .mockup-wrap { order: -1; }
+    .hero h1 { font-size: 32px; }
+    .feature-grid { grid-template-columns: 1fr 1fr; }
+    .trust { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .feature-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="nav-wrap">
+  <a class="logo" href="#top">SafeBuddy</a>
+  <a class="nav-cta" href="app.html">Open app</a>
+</div>
+
+<div class="wrap" id="top">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">A quiet place to check in</p>
+      <h1>You matter, even<br/>on the hard days.</h1>
+      <p class="sub">SafeBuddy is a gentle self-reflection space — talk it out, write it down, breathe through it, and track how you're really doing. No account, no pressure, just a place that's yours.</p>
+      <div class="hero-ctas">
+        <a class="btn-primary" href="app.html">Open SafeBuddy →</a>
+        <span class="btn-note">Free. No sign-up.</span>
+      </div>
+    </div>
+    <div class="mockup-wrap">
+      <div class="phone">
+        <p class="p-eyebrow">Today</p>
+        <p class="p-greet">How are you doing<br/>right now?</p>
+        <div class="p-moods">
+          <div class="p-pill">Rough</div>
+          <div class="p-pill">Low</div>
+          <div class="p-pill on">Okay</div>
+          <div class="p-pill">Good</div>
+          <div class="p-pill">Great</div>
+        </div>
+        <svg class="p-wave" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0,7 C30,1 50,13 80,7 C110,1 130,13 160,7 C175,3 190,10 200,5" fill="none" stroke="#DDD6C7" stroke-width="1.2"/></svg>
+        <div class="p-chat">
+          <div class="p-bubble a">Hi. I'm glad you stopped by. What's on your mind?</div>
+          <div class="p-bubble u">Just a lot going on this week.</div>
+          <div class="p-bubble a">That sounds like a lot to carry. Want to tell me about it?</div>
+        </div>
+        <div class="p-input"></div>
+        <div class="p-tabbar">
+          <span class="on">Talk</span><span>Diary</span><span>Breathe</span><span>Mood</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <svg class="wave-divider" viewBox="0 0 900 26" preserveAspectRatio="none"><path d="M0,13 C120,2 200,24 320,13 C440,2 520,24 640,13 C760,2 840,24 900,10" fill="none" stroke="#DDD6C7" stroke-width="1.5"/></svg>
+
+  <section class="features">
+    <h2 class="section-title">Everything lives in one calm place</h2>
+    <p class="section-sub">Six small tools, built to work together instead of pulling you in six directions.</p>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></div>
+        <h3>Talk</h3>
+        <p>A gentle listening ear that reflects back what you share, without ever diagnosing or lecturing.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></div>
+        <h3>Private diary</h3>
+        <p>PIN-locked journaling with mood emojis, just for you — nobody else gets in without your code.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg></div>
+        <h3>Gratitude</h3>
+        <p>Three good things, plus a rotating reflection question, for the days you need a nudge to notice the good.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg></div>
+        <h3>Breathe</h3>
+        <p>Box breathing, 4-7-8, or a simple pattern — a slow animated circle to breathe along with.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="19" x2="4" y2="12"></line><line x1="10" y1="19" x2="10" y2="7"></line><line x1="16" y1="19" x2="16" y2="10"></line><line x1="22" y1="19" x2="22" y2="4"></line></svg></div>
+        <h3>Mood over time</h3>
+        <p>A calendar and 14-day trend built from your check-ins, so patterns are easier to see.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></div>
+        <h3>Gentle reminders</h3>
+        <p>Optional check-ins, every couple hours or once a day — a small "you matter" while the app is open.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="trust">
+    <div class="trust-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L20 6 V12 C20 17 16.5 20.5 12 22 C7.5 20.5 4 17 4 12 V6 Z"></path></svg></div>
+    <div>
+      <h3>A companion, not a replacement</h3>
+      <p>SafeBuddy is a space to reflect, not a licensed therapist, and it doesn't diagnose anything. If you're going through something serious, please reach out to a real person — a professional, a helpline, or someone you trust.</p>
+      <p class="crisis-line">In the US: call or text 988. Elsewhere: SafeBuddy's crisis panel adjusts to your region automatically.</p>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <a class="btn-primary" href="app.html">Open SafeBuddy →</a>
+  <p>Built as a quiet, personal project. No account, no ads, no data sold.</p>
+</footer>
+
+</body>
+</html>
